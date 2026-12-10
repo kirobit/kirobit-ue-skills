@@ -19,6 +19,15 @@ Agent skills for Unreal Engine 5 C++. With them, your coding agent builds the pr
 
 I wrote these skills while making an Unreal Engine 5 game, and I use them every day. They work with Claude Code, Codex, Gemini CLI, Cursor and any other agent that reads `SKILL.md` skills.
 
+## Why these skills exist
+
+Coding agents make the same four mistakes in Unreal:
+
+1. **They don't build.** The agent edits C++ and reports that it is done. `ue-ci` builds after every C++ change, and it uses Live Coding when the editor is open.
+2. **They don't test.** CQTest has little documentation. `ue-test` writes CQTest tests, runs them headless and reads the results. It also handles the exit codes the test runner returns when nothing failed.
+3. **They guess at bugs.** `ue-debug` traces the object's lifecycle and ranks the possible causes. It proves one cause with tagged logs or a failing test, then removes its logging.
+4. **They write Unreal C++ that looks right and is wrong.** Common cases are a soft pointer that is never loaded, a raw `UObject*` member without `UPROPERTY`, and a `check()` that Shipping builds compile out. `ue-core` and `ue-architecture` catch these before the agent writes the code, and `check_code_style.py` catches them after.
+
 ## What it catches
 
 ### A bug that passes your PIE test
@@ -93,15 +102,6 @@ The checker covers the mechanical rules. Most of `ue-core` is knowledge the agen
 - **References the agent opens when it needs them.** They cover `UPROPERTY` and `UFUNCTION` specifiers, delegates, containers, `Algo`, `ParallelFor`, `ON_SCOPE_EXIT`, Gameplay Tag filters and `FName` dropdowns.
 
 `check_code_style.py` enforces the rules a script can check. These include braces on every `if`, `UPROPERTY` on `UObject*` members, no `TSharedPtr` on a `UObject`, `GENERATED_BODY()` over the legacy macros, `.generated.h` as the last include, the own header as a `.cpp` file's first include, no `BlueprintReadWrite` on private members, deep nesting, the CQTest guard, `check()` and soft pointers with no load site.
-
-## Why these skills exist
-
-Coding agents make the same four mistakes in Unreal:
-
-1. **They don't build.** The agent edits C++ and reports that it is done. `ue-ci` builds after every C++ change, and it uses Live Coding when the editor is open.
-2. **They don't test.** CQTest has little documentation. `ue-test` writes CQTest tests, runs them headless and reads the results. It also handles the exit codes the test runner returns when nothing failed.
-3. **They guess at bugs.** `ue-debug` traces the object's lifecycle and ranks the possible causes. It proves one cause with tagged logs or a failing test, then removes its logging.
-4. **They write Unreal C++ that looks right and is wrong.** Common cases are a soft pointer that is never loaded, a raw `UObject*` member without `UPROPERTY`, and a `check()` that Shipping builds compile out. `ue-core` and `ue-architecture` catch these before the agent writes the code, and `check_code_style.py` catches them after.
 
 ## Requirements
 

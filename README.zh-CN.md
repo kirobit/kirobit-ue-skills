@@ -21,6 +21,15 @@
 
 技能文件本身是英文的。AI 助手可以直接读懂，并且会用你提问时的语言回答你。
 
+## 为什么需要这些技能
+
+AI 编程助手在 Unreal 里总是犯同样的四个错误：
+
+1. **不编译。** 助手改完 C++ 就说“完成了”。`ue-ci` 会在每次 C++ 修改后自动编译；编辑器开着的时候，它会改用 Live Coding。
+2. **不测试。** CQTest 的文档很少。`ue-test` 负责编写 CQTest 测试、以无界面（headless）方式运行，并读取测试结果。测试运行器在没有失败时也可能返回异常的退出码，它也能正确处理。
+3. **靠猜修 Bug。** `ue-debug` 会追踪对象的生命周期，并给可能的原因排序。它用带标签的日志或一个失败的测试证实其中一个原因，最后清理掉自己加的日志。
+4. **写出看起来对、实际上错的 Unreal C++。** 常见的例子：软指针从来没有加载；裸 `UObject*` 成员没有加 `UPROPERTY`；`check()` 在 Shipping 构建里被编译掉。`ue-core` 和 `ue-architecture` 会在助手写代码之前拦住这些问题，`check_code_style.py` 会在写完之后再检查一遍。
+
 ## 能拦住什么
 
 ### 能通过 PIE 测试的 Bug
@@ -95,15 +104,6 @@ void AWeaponPickup::BeginPlay()
 - **按需查阅的参考资料。** 涵盖 `UPROPERTY` 和 `UFUNCTION` 说明符、委托、容器、`Algo`、`ParallelFor`、`ON_SCOPE_EXIT`、Gameplay Tag 筛选和 `FName` 下拉列表。
 
 `check_code_style.py` 负责脚本能检查的规则，包括：每个 `if` 都要加花括号、`UObject*` 成员要加 `UPROPERTY`、不能对 `UObject` 使用 `TSharedPtr`、使用 `GENERATED_BODY()` 而不是旧宏、`.generated.h` 必须是最后一个 include、`.cpp` 的第一个 include 必须是自己的头文件、私有成员不能用 `BlueprintReadWrite`、嵌套过深、CQTest 保护宏、`check()`，以及没有加载点的软指针。
-
-## 为什么需要这些技能
-
-AI 编程助手在 Unreal 里总是犯同样的四个错误：
-
-1. **不编译。** 助手改完 C++ 就说“完成了”。`ue-ci` 会在每次 C++ 修改后自动编译；编辑器开着的时候，它会改用 Live Coding。
-2. **不测试。** CQTest 的文档很少。`ue-test` 负责编写 CQTest 测试、以无界面（headless）方式运行，并读取测试结果。测试运行器在没有失败时也可能返回异常的退出码，它也能正确处理。
-3. **靠猜修 Bug。** `ue-debug` 会追踪对象的生命周期，并给可能的原因排序。它用带标签的日志或一个失败的测试证实其中一个原因，最后清理掉自己加的日志。
-4. **写出看起来对、实际上错的 Unreal C++。** 常见的例子：软指针从来没有加载；裸 `UObject*` 成员没有加 `UPROPERTY`；`check()` 在 Shipping 构建里被编译掉。`ue-core` 和 `ue-architecture` 会在助手写代码之前拦住这些问题，`check_code_style.py` 会在写完之后再检查一遍。
 
 ## 环境要求
 
