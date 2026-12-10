@@ -23,33 +23,78 @@
 
 ## 能拦住什么
 
-下面是 AI 助手写的一个组件。它能编译通过，但有四处错误：
+### 能通过 PIE 测试的 Bug
+
+让 AI 助手写一个武器拾取物，它会照着“优先使用软引用”的常见建议，写出这样的代码：
 
 ```cpp
-// InventoryComponent.h
-private:
-	UItemData* EquippedItem;
-	TSharedPtr<UItemData> CachedItem;
+// WeaponPickup.h
+UPROPERTY(EditDefaultsOnly)
+TSoftObjectPtr<UStaticMesh> PickupMesh;
 
-// InventoryComponent.cpp
-void UInventoryComponent::AddItem(UItemData* Item)
+// WeaponPickup.cpp
+void AWeaponPickup::BeginPlay()
 {
-	check(Item);
-	if (!Item) return;
-	EquippedItem = Item;
+	Super::BeginPlay();
+	MeshComponent->SetStaticMesh(PickupMesh.Get());
 }
 ```
 
-`ue-core` 会对助手改动的每个文件运行 `check_code_style.py`。每条结果都写明规则和原因，助手就能从根本上修好：
+它能编译通过；只要你在编辑器里打开过这个网格体，PIE 里也一切正常。但在新开的编辑器会话或打包版本里，拾取物没有网格体。`Get()` 只会返回已经在内存里的资源，而这个资源从来没有被加载过。
+
+`ue-core` 会对助手改动的每个文件运行 `check_code_style.py`，检查器会报告这个问题：
 
 ```text
-InventoryComponent.h:16: FAIL: raw UItemData* member 'EquippedItem' without UPROPERTY -- invisible to the garbage collector, so it dangles once the object is collected; use UPROPERTY() TObjectPtr<UItemData> (owning) or TWeakObjectPtr<UItemData> (non-owning)
-InventoryComponent.h:17: FAIL: TSharedPtr<UItemData>: a UObject is owned by the garbage collector, and a refcount on top of it leaks or double-frees -- use UPROPERTY() TObjectPtr<> to own it, TWeakObjectPtr<> to observe it
-InventoryComponent.cpp:6: FAIL: control-flow body without braces -- always use Allman braces, even for one statement: a line added later under a braceless if silently runs unconditionally
-InventoryComponent.cpp:5: WARN: check()/checkf() compiles out of Shipping, so the validation silently vanishes in the build where failures are hardest to debug -- use ensureAlwaysMsgf (or a logged if/return for bad input)
+WeaponPickup.h:25: WARN: soft pointer 'PickupMesh' has no load site in WeaponPickup.cpp -- Get() never loads, so it stays null at runtime; add RequestAsyncLoad (or LoadSynchronous with a comment saying why a hitch is fine), unless another class loads it
 ```
 
-之后 `ue-ci` 编译项目，`ue-test` 运行测试。
+接着助手按照 `ue-core` 的“加载点”规则修复：异步加载资源、保存句柄、用弱指针捕获 `this`，并在网格体没有设置时大声报错：
+
+```cpp
+void AWeaponPickup::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!ensureAlwaysMsgf(!PickupMesh.IsNull(), TEXT("PickupMesh is not set on %s"), *GetName()))
+	{
+		return;
+	}
+
+	TWeakObjectPtr<AWeaponPickup> WeakThis(this);
+	MeshLoadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+		PickupMesh.ToSoftObjectPath(),
+		[WeakThis]()
+		{
+			if (WeakThis.IsValid())
+			{
+				WeakThis->MeshComponent->SetStaticMesh(WeakThis->PickupMesh.Get());
+			}
+		});
+}
+```
+
+修复后的版本能通过检查。之后 `ue-ci` 编译项目，`ue-test` 运行测试。
+
+### 更多能通过 PIE 的 Bug
+
+下面两个问题脚本发现不了。`ue-core` 会在助手写代码之前，先把规则教给它。
+
+| Bug | 你会看到什么 | 助手遵循的规则 |
+|---|---|---|
+| 定时器或异步加载的回调持有一个来自对象池的 Actor 的 `TWeakObjectPtr`，而回调触发之前，对象池已经复用了这个 Actor。 | 不崩溃，也没有日志。效果落在了错误的 Actor 上。 | 和弱指针一起捕获一个代数编号（generation），在回调里检查它是否仍然一致。 |
+| `SetTimer` 的 lambda 捕获了裸 `this`。 | 正常游玩没问题。切换关卡后崩溃，调用栈里有 `FTimerManager::Tick`。 | 使用 `CreateWeakLambda` 或 `CreateUObject`，并在 `EndPlay` 里调用 `ClearAllTimersForObject(this)`。 |
+
+## ue-core 教给助手什么
+
+检查器负责机械性的规则。`ue-core` 的大部分内容，是助手在写 Unreal C++ 之前要读的知识：
+
+- **大声失败的校验。** 根据失败的性质选择宏：程序员错误用 `ensureAlwaysMsgf`，可恢复的错误用 `ensure`，表达式有副作用时用 `verify`，错误的输入用带日志的 `if`。悄悄 `return` 会把 Bug 藏起来，而 `check()` 在 Shipping 里会消失。
+- **该用哪种指针。** 一张表讲清 `TObjectPtr`、`TWeakObjectPtr`、`TSoftObjectPtr`、`TSoftClassPtr`、`TSubclassOf` 和 `TSharedPtr` 的用法，外加一条规则：每个软指针都必须有加载点。
+- **18 个在真实项目里遇到的 Bug。** 每一条都写明症状、触发条件和修复方法。包括在构造函数里绑定委托、多个 Actor 之间的 `BeginPlay` 顺序、改了类默认对象（CDO）而不是实例、属性从不复制、在客户端不拥有的 Actor 上调用 RPC、`BindWidget` 名称不匹配，以及生命周期选错的子系统。
+- **每个新类都要过的架构关卡。** 在助手写下第一行代码之前检查四件事：类的类型、这个类是否浅到没有存在的必要、模块边界，以及 GAS 和角色移动组件的约束。结果是 PASS、WARN 或 BLOCK。
+- **按需查阅的参考资料。** 涵盖 `UPROPERTY` 和 `UFUNCTION` 说明符、委托、容器、`Algo`、`ParallelFor`、`ON_SCOPE_EXIT`、Gameplay Tag 筛选和 `FName` 下拉列表。
+
+`check_code_style.py` 负责脚本能检查的规则，包括：每个 `if` 都要加花括号、`UObject*` 成员要加 `UPROPERTY`、不能对 `UObject` 使用 `TSharedPtr`、使用 `GENERATED_BODY()` 而不是旧宏、`.generated.h` 必须是最后一个 include、`.cpp` 的第一个 include 必须是自己的头文件、私有成员不能用 `BlueprintReadWrite`、嵌套过深、CQTest 保护宏、`check()`，以及没有加载点的软指针。
 
 ## 为什么需要这些技能
 

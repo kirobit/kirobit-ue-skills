@@ -21,33 +21,78 @@ I wrote these skills while making an Unreal Engine 5 game, and I use them every 
 
 ## What it catches
 
-An agent wrote this component. It compiles, and it is wrong in four places:
+### A bug that passes your PIE test
+
+Asked for a weapon pickup, an agent follows the common advice to prefer soft references and writes this:
 
 ```cpp
-// InventoryComponent.h
-private:
-	UItemData* EquippedItem;
-	TSharedPtr<UItemData> CachedItem;
+// WeaponPickup.h
+UPROPERTY(EditDefaultsOnly)
+TSoftObjectPtr<UStaticMesh> PickupMesh;
 
-// InventoryComponent.cpp
-void UInventoryComponent::AddItem(UItemData* Item)
+// WeaponPickup.cpp
+void AWeaponPickup::BeginPlay()
 {
-	check(Item);
-	if (!Item) return;
-	EquippedItem = Item;
+	Super::BeginPlay();
+	MeshComponent->SetStaticMesh(PickupMesh.Get());
 }
 ```
 
-`ue-core` runs `check_code_style.py` on every file the agent changes. Each finding names the rule and the reason, so the agent fixes the cause:
+It compiles, and it works in PIE after you open the mesh in the editor. In a fresh editor session or a packaged build, the pickup has no mesh. `Get()` only returns an asset that is already in memory, and nothing ever loads this one.
+
+`ue-core` runs `check_code_style.py` on every file the agent changes, and the checker reports it:
 
 ```text
-InventoryComponent.h:16: FAIL: raw UItemData* member 'EquippedItem' without UPROPERTY -- invisible to the garbage collector, so it dangles once the object is collected; use UPROPERTY() TObjectPtr<UItemData> (owning) or TWeakObjectPtr<UItemData> (non-owning)
-InventoryComponent.h:17: FAIL: TSharedPtr<UItemData>: a UObject is owned by the garbage collector, and a refcount on top of it leaks or double-frees -- use UPROPERTY() TObjectPtr<> to own it, TWeakObjectPtr<> to observe it
-InventoryComponent.cpp:6: FAIL: control-flow body without braces -- always use Allman braces, even for one statement: a line added later under a braceless if silently runs unconditionally
-InventoryComponent.cpp:5: WARN: check()/checkf() compiles out of Shipping, so the validation silently vanishes in the build where failures are hardest to debug -- use ensureAlwaysMsgf (or a logged if/return for bad input)
+WeaponPickup.h:25: WARN: soft pointer 'PickupMesh' has no load site in WeaponPickup.cpp -- Get() never loads, so it stays null at runtime; add RequestAsyncLoad (or LoadSynchronous with a comment saying why a hitch is fine), unless another class loads it
 ```
 
-Then `ue-ci` builds the project, and `ue-test` runs the tests.
+The agent then applies the load-site rule from `ue-core`. It loads the asset asynchronously, keeps the handle, captures `this` as a weak pointer, and fails loudly when the mesh is unset:
+
+```cpp
+void AWeaponPickup::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!ensureAlwaysMsgf(!PickupMesh.IsNull(), TEXT("PickupMesh is not set on %s"), *GetName()))
+	{
+		return;
+	}
+
+	TWeakObjectPtr<AWeaponPickup> WeakThis(this);
+	MeshLoadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+		PickupMesh.ToSoftObjectPath(),
+		[WeakThis]()
+		{
+			if (WeakThis.IsValid())
+			{
+				WeakThis->MeshComponent->SetStaticMesh(WeakThis->PickupMesh.Get());
+			}
+		});
+}
+```
+
+The checker passes this version. Then `ue-ci` builds the project, and `ue-test` runs the tests.
+
+### More bugs that pass PIE
+
+A script can't see these two. `ue-core` teaches the agent the rule before it writes the code.
+
+| Bug | What you see | The rule the agent follows |
+|---|---|---|
+| A timer or async-load callback holds a `TWeakObjectPtr` to an actor from a pool, and the pool reuses that actor before the callback fires. | No crash and no log. The effect lands on the wrong actor. | Capture a generation number with the weak pointer, and check that it still matches inside the callback. |
+| A `SetTimer` lambda captures raw `this`. | Fine in normal play. A crash after a level change, with `FTimerManager::Tick` in the callstack. | Use `CreateWeakLambda` or `CreateUObject`, and call `ClearAllTimersForObject(this)` in `EndPlay`. |
+
+## What ue-core teaches the agent
+
+The checker covers the mechanical rules. Most of `ue-core` is knowledge the agent reads before it writes Unreal C++:
+
+- **Validation that fails loudly.** It matches the macro to the failure: `ensureAlwaysMsgf` for programmer errors, `ensure` for recoverable ones, `verify` when the expression has a side effect, and a logged `if` for bad input. A quiet `return` hides the bug, and `check()` disappears in Shipping.
+- **Which pointer to use.** A table covers `TObjectPtr`, `TWeakObjectPtr`, `TSoftObjectPtr`, `TSoftClassPtr`, `TSubclassOf` and `TSharedPtr`, plus the rule that every soft pointer needs a load site.
+- **18 bugs found in real projects.** Each entry gives the symptom, what triggers it and the fix. They include a delegate bound in the constructor, `BeginPlay` order across actors, writing to the class default object instead of the instance, a property that never replicates, an RPC on an actor the client doesn't own, a `BindWidget` name mismatch and a subsystem with the wrong lifetime.
+- **An architecture gate for every new class.** It checks four things before the agent writes a line: the class type, whether the class is too shallow to exist, module boundaries, and GAS and Character Movement constraints. The result is PASS, WARN or BLOCK.
+- **References the agent opens when it needs them.** They cover `UPROPERTY` and `UFUNCTION` specifiers, delegates, containers, `Algo`, `ParallelFor`, `ON_SCOPE_EXIT`, Gameplay Tag filters and `FName` dropdowns.
+
+`check_code_style.py` enforces the rules a script can check. These include braces on every `if`, `UPROPERTY` on `UObject*` members, no `TSharedPtr` on a `UObject`, `GENERATED_BODY()` over the legacy macros, `.generated.h` as the last include, the own header as a `.cpp` file's first include, no `BlueprintReadWrite` on private members, deep nesting, the CQTest guard, `check()` and soft pointers with no load site.
 
 ## Why these skills exist
 
