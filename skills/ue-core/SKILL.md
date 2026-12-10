@@ -194,7 +194,13 @@ Editor-only modules (UnrealEd, AssetTools) go in `PrivateDependencyModuleNames` 
 **Modify TArray during ranged-for — undefined behavior:**
 ```cpp
 for (const AActor* A : Actors) { Actors.Remove(A); }  // CRASH
-for (int32 i = Actors.Num()-1; i >= 0; --i) { if (ShouldRemove(Actors[i])) Actors.RemoveAt(i); }
+for (int32 i = Actors.Num() - 1; i >= 0; --i)
+{
+    if (ShouldRemove(Actors[i]))
+    {
+        Actors.RemoveAt(i);
+    }
+}
 ```
 
 **`TSharedPtr` on a `UObject`** — GC + refcount conflict, leaks or double-free. Use `UPROPERTY() TObjectPtr<>`.

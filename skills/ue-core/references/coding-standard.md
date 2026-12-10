@@ -37,10 +37,16 @@ enum class EWeaponType : uint8 { Rifle, Pistol, Shotgun };
 void ProcessData(UObject* object) { if (object) { if (object->IsValid()) { ... } } }
 
 // GOOD: early returns
-void ProcessData(UObject* object)
+void ProcessData(UObject* Object)
 {
-    if (!object) return;
-    if (!object->IsValid()) return;
+    if (!Object)
+    {
+        return;
+    }
+    if (!Object->IsValid())
+    {
+        return;
+    }
     // Process
 }
 ```
@@ -101,7 +107,10 @@ void ProcessActor(AActor* actor)
 
 void UpdateTarget()
 {
-    if (!TargetActor.IsValid()) return;
+    if (!TargetActor.IsValid())
+    {
+        return;
+    }
     AActor* target = TargetActor.Get();
 }
 ```
@@ -114,13 +123,16 @@ void UpdateTarget()
 ```cpp
 void AMyActor::StartBackgroundWork()
 {
-    TWeakObjectPtr<AMyActor> weakThis(this);
-    AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [weakThis]()
+    TWeakObjectPtr<AMyActor> WeakThis(this);
+    AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [WeakThis]()
     {
-        AsyncTask(ENamedThreads::GameThread, [weakThis]()
+        AsyncTask(ENamedThreads::GameThread, [WeakThis]()
         {
-            if (!weakThis.IsValid()) return;
-            weakThis->OnWorkComplete();
+            if (!WeakThis.IsValid())
+            {
+                return;
+            }
+            WeakThis->OnWorkComplete();
         });
     });
 }
@@ -134,19 +146,25 @@ TSoftClassPtr<AMyBaseActor> ActorClass;
 TSharedPtr<FStreamableHandle> LoadHandle; // keep alive while the loaded asset is in use
 
 // Source
-void AMySystem::RequestSpawn(const FVector& spawnLocation)
+void AMySystem::RequestSpawn(const FVector& SpawnLocation)
 {
-    if (ActorClass.IsNull()) return;
+    if (ActorClass.IsNull())
+    {
+        return;
+    }
 
-    TWeakObjectPtr<AMySystem> weakThis(this);
-    FVector cachedLocation = spawnLocation;
+    TWeakObjectPtr<AMySystem> WeakThis(this);
+    FVector CachedLocation = SpawnLocation;
 
     LoadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
         ActorClass.ToSoftObjectPath(),
-        [weakThis, cachedLocation]()
+        [WeakThis, CachedLocation]()
         {
-            if (!weakThis.IsValid()) return;
-            weakThis->OnClassLoaded(cachedLocation);
+            if (!WeakThis.IsValid())
+            {
+                return;
+            }
+            WeakThis->OnClassLoaded(CachedLocation);
         }
     );
 }

@@ -72,13 +72,19 @@ TArray<FString> Long = Names.FilterByPredicate([](const FString& S) { return S.L
 // Safe removal: iterate backwards
 for (int32 i = Actors.Num() - 1; i >= 0; --i)
 {
-    if (!IsValid(Actors[i])) Actors.RemoveAtSwap(i);
+    if (!IsValid(Actors[i]))
+    {
+        Actors.RemoveAtSwap(i);
+    }
 }
 
 // Iterator with inline removal
 for (auto It = Actors.CreateIterator(); It; ++It)
 {
-    if (!IsValid(*It)) It.RemoveCurrent();
+    if (!IsValid(*It))
+    {
+        It.RemoveCurrent();
+    }
 }
 ```
 
@@ -134,7 +140,10 @@ for (const TPair<FName, float>& Pair : WeaponDamage)
 // Iterator with removal
 for (auto It = WeaponDamage.CreateIterator(); It; ++It)
 {
-    if (It.Value() <= 0.f) It.RemoveCurrent();
+    if (It.Value() <= 0.f)
+    {
+        It.RemoveCurrent();
+    }
 }
 ```
 

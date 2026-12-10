@@ -690,8 +690,14 @@ TEST_CLASS(GameplayFlowTest, "Game.Gameplay")
             })
             // Cleanup
             .OnTearDown([&]() {
-                if (Player) Player->Destroy();
-                if (Enemy) Enemy->Destroy();
+                if (Player)
+                {
+                    Player->Destroy();
+                }
+                if (Enemy)
+                {
+                    Enemy->Destroy();
+                }
             });
     }
 };
