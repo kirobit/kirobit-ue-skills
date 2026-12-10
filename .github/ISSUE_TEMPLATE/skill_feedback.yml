@@ -1,0 +1,33 @@
+name: Skill feedback
+description: Tell me what worked, what didn't, or a rule a skill should add or drop.
+labels: ["feedback"]
+body:
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill
+      options:
+        - ue-ci
+        - ue-test
+        - ue-debug
+        - ue-core
+        - ue-architecture
+        - All of them
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and model
+      placeholder: Claude Code with Opus, Codex, Cursor, Gemini CLI
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked
+  - type: textarea
+    id: change
+    attributes:
+      label: What to change
+      description: A mistake the agent still makes, a rule that is wrong, or a step that wastes time. An example helps most.
+    validations:
+      required: true

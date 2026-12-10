@@ -1,0 +1,60 @@
+name: Bug report
+description: A skill did the wrong thing, or a script failed.
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill
+      options:
+        - ue-ci
+        - ue-test
+        - ue-debug
+        - ue-core
+        - ue-architecture
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and model
+      placeholder: Claude Code with Opus, Codex, Cursor, Gemini CLI
+    validations:
+      required: true
+  - type: input
+    id: engine
+    attributes:
+      label: Unreal Engine version
+      placeholder: "5.8"
+    validations:
+      required: true
+  - type: dropdown
+    id: vcs
+    attributes:
+      label: Source control
+      options:
+        - git
+        - Perforce
+        - Other or none
+  - type: textarea
+    id: asked
+    attributes:
+      label: What you asked the agent
+      description: Paste your prompt.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What the agent did
+      description: Paste the agent's output, the build log or the script error. Remove anything private first.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true

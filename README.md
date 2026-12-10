@@ -1,5 +1,7 @@
 # kirobit-ue-skills
 
+English | [简体中文](README.zh-CN.md)
+
 Agent skills for Unreal Engine 5 C++. With them, your coding agent builds the project after each change, runs CQTest tests, debugs runtime bugs from logs and tests, and writes Unreal C++ that compiles on the first build.
 
 I wrote these skills while making an Unreal Engine 5 game, and I use them every day. They work with Claude Code, Codex, Gemini CLI, Cursor and any other agent that reads `SKILL.md` skills.
@@ -123,6 +125,16 @@ The skills work with both. On Perforce, `ue-core` also stops the agent from chan
 Wave 2 adds planning, implementation and review: `ue-plan`, then `ue-implement`, then `ue-review`. It also adds `ue-module-map`, which keeps one architecture card per system so the agent reads the card instead of searching your code with grep. The skills in this repo already call the wave 2 skills when you install them.
 
 Follow along on X: [@kirobitely](https://x.com/kirobitely)
+
+## Feedback
+
+Try the skills on your own project and tell me what happened. Each report shows me a mistake the skills don't catch yet.
+
+- [Report a bug](https://github.com/kirobit/kirobit-ue-skills/issues/new?template=bug_report.yml) when a skill does the wrong thing or a script fails.
+- [Give skill feedback](https://github.com/kirobit/kirobit-ue-skills/issues/new?template=skill_feedback.yml) about a mistake the agent still makes, or a rule to add or drop.
+- [Start a discussion](https://github.com/kirobit/kirobit-ue-skills/discussions) to ask a question or share what you built.
+
+To propose a change to a skill, read [CONTRIBUTING.md](CONTRIBUTING.md) first. The skills are exported from my own project, so changes go through an issue.
 
 ## Credits
 
