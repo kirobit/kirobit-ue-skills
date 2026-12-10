@@ -1,0 +1,13 @@
+{
+  "name": "kirobit-ue-skills",
+  "owner": {
+    "name": "kirobit"
+  },
+  "plugins": [
+    {
+      "name": "kirobit-ue-skills",
+      "source": "./",
+      "description": "Unreal Engine 5 C++ skills for coding agents: build, test (CQTest), debug, coding standard and architecture."
+    }
+  ]
+}
