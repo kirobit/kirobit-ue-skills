@@ -1,10 +1,53 @@
-# kirobit-ue-skills
-
-English | [简体中文](README.zh-CN.md)
+<div align="center">
+  <h1>kirobit-ue-skills</h1>
+  <p><b>Make your coding agent build, test and debug Unreal Engine 5 C++.</b></p>
+  <p>
+    <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license">
+    <img src="https://img.shields.io/badge/Unreal%20Engine-5.8-313131?style=flat-square&logo=unrealengine" alt="Unreal Engine 5.8">
+    <img src="https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Cursor%20%7C%20Gemini%20CLI-6f42c1?style=flat-square" alt="Agents: Claude Code, Codex, Cursor, Gemini CLI">
+  </p>
+  <p>
+    <a href="#install">Install</a> ·
+    <a href="#using-the-skills">Usage</a> ·
+    <a href="#feedback">Feedback</a> ·
+    <a href="https://x.com/kirobitely">X</a>
+  </p>
+  <p>English · <a href="README.zh-CN.md">简体中文</a></p>
+</div>
 
 Agent skills for Unreal Engine 5 C++. With them, your coding agent builds the project after each change, runs CQTest tests, debugs runtime bugs from logs and tests, and writes Unreal C++ that compiles on the first build.
 
 I wrote these skills while making an Unreal Engine 5 game, and I use them every day. They work with Claude Code, Codex, Gemini CLI, Cursor and any other agent that reads `SKILL.md` skills.
+
+## What it catches
+
+An agent wrote this component. It compiles, and it is wrong in four places:
+
+```cpp
+// InventoryComponent.h
+private:
+	UItemData* EquippedItem;
+	TSharedPtr<UItemData> CachedItem;
+
+// InventoryComponent.cpp
+void UInventoryComponent::AddItem(UItemData* Item)
+{
+	check(Item);
+	if (!Item) return;
+	EquippedItem = Item;
+}
+```
+
+`ue-core` runs `check_code_style.py` on every file the agent changes. Each finding names the rule and the reason, so the agent fixes the cause:
+
+```text
+InventoryComponent.h:16: FAIL: raw UItemData* member 'EquippedItem' without UPROPERTY -- invisible to the garbage collector, so it dangles once the object is collected; use UPROPERTY() TObjectPtr<UItemData> (owning) or TWeakObjectPtr<UItemData> (non-owning)
+InventoryComponent.h:17: FAIL: TSharedPtr<UItemData>: a UObject is owned by the garbage collector, and a refcount on top of it leaks or double-frees -- use UPROPERTY() TObjectPtr<> to own it, TWeakObjectPtr<> to observe it
+InventoryComponent.cpp:6: FAIL: control-flow body without braces -- always use Allman braces, even for one statement: a line added later under a braceless if silently runs unconditionally
+InventoryComponent.cpp:5: WARN: check()/checkf() compiles out of Shipping, so the validation silently vanishes in the build where failures are hardest to debug -- use ensureAlwaysMsgf (or a logged if/return for bad input)
+```
+
+Then `ue-ci` builds the project, and `ue-test` runs the tests.
 
 ## Why these skills exist
 

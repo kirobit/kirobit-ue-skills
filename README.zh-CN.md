@@ -1,12 +1,55 @@
-# kirobit-ue-skills
-
-[English](README.md) | 简体中文
+<div align="center">
+  <h1>kirobit-ue-skills</h1>
+  <p><b>让你的 AI 编程助手学会编译、测试和调试 Unreal Engine 5 C++。</b></p>
+  <p>
+    <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license">
+    <img src="https://img.shields.io/badge/Unreal%20Engine-5.8-313131?style=flat-square&logo=unrealengine" alt="Unreal Engine 5.8">
+    <img src="https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Cursor%20%7C%20Gemini%20CLI-6f42c1?style=flat-square" alt="Agents: Claude Code, Codex, Cursor, Gemini CLI">
+  </p>
+  <p>
+    <a href="#安装">安装</a> ·
+    <a href="#如何使用">使用</a> ·
+    <a href="#反馈">反馈</a> ·
+    <a href="https://x.com/kirobitely">X</a>
+  </p>
+  <p><a href="README.md">English</a> · 简体中文</p>
+</div>
 
 面向 Unreal Engine 5 C++ 的 AI 编程助手技能包（Agent Skills）。装上之后，你的编程助手会在每次修改后编译项目、运行 CQTest 测试、用日志和测试定位运行时 Bug，写出第一次编译就能通过的 Unreal C++ 代码。
 
 这些技能是我在开发一款 Unreal Engine 5 游戏时写的，每天都在用。支持 Claude Code、Codex、Gemini CLI、Cursor，以及其他能读取 `SKILL.md` 技能的 AI 助手。
 
 技能文件本身是英文的。AI 助手可以直接读懂，并且会用你提问时的语言回答你。
+
+## 能拦住什么
+
+下面是 AI 助手写的一个组件。它能编译通过，但有四处错误：
+
+```cpp
+// InventoryComponent.h
+private:
+	UItemData* EquippedItem;
+	TSharedPtr<UItemData> CachedItem;
+
+// InventoryComponent.cpp
+void UInventoryComponent::AddItem(UItemData* Item)
+{
+	check(Item);
+	if (!Item) return;
+	EquippedItem = Item;
+}
+```
+
+`ue-core` 会对助手改动的每个文件运行 `check_code_style.py`。每条结果都写明规则和原因，助手就能从根本上修好：
+
+```text
+InventoryComponent.h:16: FAIL: raw UItemData* member 'EquippedItem' without UPROPERTY -- invisible to the garbage collector, so it dangles once the object is collected; use UPROPERTY() TObjectPtr<UItemData> (owning) or TWeakObjectPtr<UItemData> (non-owning)
+InventoryComponent.h:17: FAIL: TSharedPtr<UItemData>: a UObject is owned by the garbage collector, and a refcount on top of it leaks or double-frees -- use UPROPERTY() TObjectPtr<> to own it, TWeakObjectPtr<> to observe it
+InventoryComponent.cpp:6: FAIL: control-flow body without braces -- always use Allman braces, even for one statement: a line added later under a braceless if silently runs unconditionally
+InventoryComponent.cpp:5: WARN: check()/checkf() compiles out of Shipping, so the validation silently vanishes in the build where failures are hardest to debug -- use ensureAlwaysMsgf (or a logged if/return for bad input)
+```
+
+之后 `ue-ci` 编译项目，`ue-test` 运行测试。
 
 ## 为什么需要这些技能
 
